@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Urbex Ghost Pad</string>
+    <string name="title_activity_main">Urbex Ghost Pad</string>
+    <string name="package_name">it.urbex.ghostpad</string>
+    <string name="custom_url_scheme">it.urbex.ghostpad</string>
+</resources>

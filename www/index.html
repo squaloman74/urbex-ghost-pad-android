@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Urbex Ghost Pad</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #111622;
+      --card-2: #171e2e;
+      --border: #232d42;
+      --text: #e2e8f0;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 76px;
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(8, 10, 15, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 13px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 15px; color: var(--accent); letter-spacing: 0.5px; }
+    .badge-verified {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(29, 155, 240, 0.18);
+      border: 1px solid rgba(29, 155, 240, 0.5);
+      color: #60c5ff; font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px; margin-bottom: 14px;
+    }
+    h2 { font-size: 18px; margin-bottom: 10px; }
+    h3 { font-size: 15px; margin-bottom: 8px; }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .field { margin-bottom: 11px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 14px;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .btn {
+      width: 100%; background: var(--accent); color: #040911;
+      border: none; padding: 11px 14px; border-radius: 8px;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-sm { width: auto; padding: 7px 11px; font-size: 12px; }
+    .btn-ok { background: var(--ok); color: #031207; }
+    .btn-warn { background: var(--warn); color: #170e01; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .tabs {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: var(--card); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; padding: 9px 0;
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 12px; font-weight: 700; padding: 6px 12px; cursor: pointer;
+    }
+    .tab-btn.active { color: var(--accent); }
+    .status-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    }
+    .st-Libero { background: rgba(34,197,94,0.16); color: var(--ok); }
+    .st-Attenzione { background: rgba(245,158,11,0.16); color: var(--warn); }
+    .st-Occupato { background: rgba(239,68,68,0.18); color: var(--danger); }
+    .hidden { display: none !important; }
+    .msg-box {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; max-height: 220px; overflow-y: auto;
+      margin: 10px 0;
+    }
+    .msg-item { margin-bottom: 8px; font-size: 13px; }
+    .map-frame {
+      width: 100%; height: 250px; border: 1px solid var(--border);
+      border-radius: 10px; margin-top: 10px; background: #05070b;
+    }
+    .err { color: var(--danger); font-size: 13px; margin-top: 8px; }
+    .ok-msg { color: var(--ok); font-size: 13px; margin-top: 8px; }
+  </style>
+  <style id="urbex-polish-style">
+    body {
+      background: radial-gradient(circle at top, #132238 0%, #090d16 70%);
+      color: #e6edf7;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      padding: 20px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #0b1220;
+      color: #f8fafc;
+      border: 1px solid #263449;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+    .btn {
+      border-radius: 9px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.99); }
+    .verified-check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(29, 155, 240, 0.08);
+      border: 1px solid rgba(29, 155, 240, 0.28);
+    }
+    #reg-wants-verified {
+      width: 18px;
+      height: 18px;
+      accent-color: #1d9bf0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .verified-pill-preview {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1d9bf0;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .verified-pill-preview.inactive {
+      background: #334155;
+      color: #cbd5e1;
+      opacity: 0.75;
+    }
+    .config-banner {
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" style="display:flex;align-items:center;gap:8px;">
+      <img src="./assets/logo.png" alt="Logo Urbex Ghost Pad" style="height:28px;width:auto;object-fit:contain;border-radius:6px;" />
+      <span>URBEX GHOST PAD</span>
+    </div>
+    <div id="user-badge-area"></div>
+  </header>
+
+  <main class="container">
+    <section id="view-auth" class="card">
+      <div id="auth-config-warning" class="config-banner hidden"></div>
+
+      <div class="row" style="margin-bottom:14px;">
+        <button class="btn btn-sm btn-ghost" type="button" id="tab-login">Accedi</button>
+        <button class="btn btn-sm" type="button" id="tab-register">Registrati</button>
+      </div>
+
+      <form id="form-login" class="hidden">
+        <h2>Accesso Riservato</h2>
+        <div class="field"><label for="login-email">Email</label><input type="email" id="login-email" required /></div>
+        <div class="field"><label for="login-pass">Password</label><input type="password" id="login-pass" required /></div>
+        <button class="btn" type="submit" id="btn-login-submit">Entra</button>
+      </form>
+
+      <form id="form-register">
+        <h2>Richiesta Profilo Verificato</h2>
+        <p class="muted" style="margin-bottom:12px;">
+          Inserisci i tuoi canali Urbex/indagini. L'app resta bloccata finché l'amministratore non attiva la spunta verificata.
+        </p>
+        <div class="field"><label for="reg-codename">Nomignolo Urbex</label><input type="text" id="reg-codename" placeholder="Es. Ombra_Veneta" required /></div>
+        <div class="field"><label for="reg-email">Email</label><input type="email" id="reg-email" required /></div>
+        <div class="field"><label for="reg-pass">Password (min. 6 caratteri)</label><input type="password" id="reg-pass" minlength="6" required /></div>
+        <div class="field">
+          <label for="reg-platform">Piattaforma Principale</label>
+          <select id="reg-platform">
+            <option value="YouTube">YouTube</option>
+            <option value="TikTok">TikTok</option>
+            <option value="Instagram">Instagram</option>
+            <option value="Altro Social">Altro Social</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="reg-channel">Link Canale Indagini / Esplorazioni (Obbligatorio)</label>
+          <input type="url" id="reg-channel" placeholder="https://www.youtube.com/@tuocanale" required />
+        </div>
+        <div class="field verified-check-row">
+          <input type="checkbox" id="reg-wants-verified" checked />
+          <label for="reg-wants-verified" style="margin:0;cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="verified-badge-preview" class="verified-pill-preview">&#10003; Verificato</span>
+            <span>Richiedi spunta verificato (approvazione da console admin)</span>
+          </label>
+        </div>
+        <button class="btn" type="submit" id="btn-register-submit">Invia Richiesta</button>
+      </form>
+      <div id="auth-error" class="err"></div>
+      <div id="auth-success" class="ok-msg"></div>
+    </section>
+
+    <section id="view-pending" class="card hidden">
+      <h2>Profilo in Attesa di Verifica</h2>
+      <p class="muted" style="margin-bottom:10px;">
+        Richiesta registrata per <strong id="pending-codename">-</strong>.
+        Contenuti bloccati finché l'amministratore non verifica il canale (<span id="pending-channel">-</span>).
+      </p>
+      <p class="muted" id="pending-verified-status" style="margin-bottom:12px;"></p>
+      <button class="btn btn-ghost" type="button" id="btn-logout-pending">Esci</button>
+    </section>
+
+    <section id="view-banned" class="card hidden">
+      <h2 style="color:var(--danger);">Accesso Revocato</h2>
+      <p class="muted" style="margin-bottom:12px;">Account sospeso dall'amministratore.</p>
+      <button class="btn btn-ghost" type="button" id="btn-logout-banned">Esci</button>
+    </section>
+
+    <section id="view-pad" class="hidden">
+      <div class="card">
+        <div class="between" style="margin-bottom:8px;">
+          <h3>Bacheca Spot Verificati</h3>
+          <button class="btn btn-sm" type="button" id="btn-toggle-new">+ Nuovo Spot</button>
+        </div>
+        <form id="form-spot" class="hidden" style="margin-top:10px;">
+          <div class="field"><label for="spot-codename">Nomignolo in Codice</label><input type="text" id="spot-codename" placeholder="Es. Ex Filanda Rossa" required /></div>
+          <div class="field"><label for="spot-zone">Macro-Zona (no indirizzo esatto)</label><input type="text" id="spot-zone" placeholder="Es. Bassa Trevigiana" required /></div>
+          <div class="field">
+            <label for="spot-status">Stato Attuale</label>
+            <select id="spot-status">
+              <option value="Libero">Libero</option>
+              <option value="Attenzione">Attenzione</option>
+              <option value="Occupato">Occupato</option>
+            </select>
+          </div>
+          <div class="field"><label for="spot-danger">Pericoli / Custode</label><input type="text" id="spot-danger" placeholder="Es. Cani, solai instabili, sensori" /></div>
+          <div class="field"><label for="spot-note">Note Tattiche</label><textarea id="spot-note" placeholder="Dettagli per gli altri verificati..."></textarea></div>
+          <button class="btn btn-ok" type="submit">Pubblica sul Pad</button>
+        </form>
+      </div>
+      <div id="spots-error" class="err"></div>
+      <div id="spots-list"></div>
+    </section>
+
+    <section id="view-map" class="hidden">
+      <div class="card" id="vault-lock-box">
+        <h2>Mappa Interna Protetta (AES-256)</h2>
+        <p class="muted" style="margin-bottom:12px;">
+          Coordinate cifrate localmente con il tuo PIN. Auto-lock attivo dopo 45 secondi di inattività.
+        </p>
+        <div class="field"><label for="vault-pin">PIN / Password Archivio</label><input type="password" id="vault-pin" placeholder="Minimo 4 caratteri" /></div>
+        <div class="row">
+          <button class="btn btn-sm" type="button" id="btn-unlock-vault">Sblocca Mappa</button>
+          <button class="btn btn-sm btn-danger" type="button" id="btn-wipe-vault">Distruggi Archivio</button>
+        </div>
+        <div id="vault-error" class="err"></div>
+      </div>
+
+      <div id="vault-unlocked-area" class="hidden">
+        <div class="card">
+          <div class="between" style="margin-bottom:10px;">
+            <h3>Nuovo Luogo Cifrato</h3>
+            <div class="row">
+              <button class="btn btn-sm btn-ghost" type="button" id="btn-export-vault">Esporta Backup</button>
+              <button class="btn btn-sm btn-warn" type="button" id="btn-lock-vault">Blocca Ora</button>
+            </div>
+          </div>
+          <form id="form-place">
+            <div class="field"><label for="place-name">Nomignolo Spot</label><input type="text" id="place-name" required /></div>
+            <div class="row">
+              <div class="field" style="flex:1;"><label for="place-lat">Target Lat (Edificio)</label><input type="number" step="any" id="place-lat" placeholder="45.6669" required /></div>
+              <div class="field" style="flex:1;"><label for="place-lng">Target Lng (Edificio)</label><input type="number" step="any" id="place-lng" placeholder="12.2430" required /></div>
+            </div>
+            <div class="row">
+              <div class="field" style="flex:1;"><label for="app-lat">Approccio Lat (Parcheggio opz.)</label><input type="number" step="any" id="app-lat" placeholder="45.6650" /></div>
+              <div class="field" style="flex:1;"><label for="app-lng">Approccio Lng (Parcheggio opz.)</label><input type="number" step="any" id="app-lng" placeholder="12.2410" /></div>
+            </div>
+            <div class="field"><label for="place-note">Note Ingresso / Rischi</label><input type="text" id="place-note" /></div>
+            <button class="btn btn-ok" type="submit">Cifra e Salva nel Telefono</button>
+          </form>
+          <div id="vault-status-msg" class="ok-msg"></div>
+        </div>
+
+        <div id="places-list"></div>
+        <iframe id="gmaps-embed" class="map-frame hidden" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+    </section>
+
+    <section id="view-profile" class="card hidden">
+      <h2>Profilo Urbex</h2>
+      <p class="muted" id="profile-details" style="margin-bottom:14px;"></p>
+      <button class="btn btn-danger" type="button" id="btn-logout-main">Disconnetti</button>
+    </section>
+  </main>
+
+  <div id="chat-modal" class="card hidden" style="position:fixed;inset:16px;z-index:50;overflow-y:auto;max-width:640px;margin:auto;">
+    <div class="between">
+      <h3 id="chat-title">Canale Dead-Drop</h3>
+      <button class="btn btn-sm btn-ghost" type="button" id="btn-close-chat">Chiudi</button>
+    </div>
+    <p class="muted">Messaggi tra verificati per info sullo spot.</p>
+    <div id="chat-messages" class="msg-box"></div>
+    <form id="form-chat" class="row">
+      <input type="text" id="chat-input" placeholder="Scrivi messaggio..." style="flex:1;" required />
+      <button class="btn btn-sm" type="submit">Invia</button>
+    </form>
+  </div>
+
+  <nav id="bottom-tabs" class="tabs hidden">
+    <button class="tab-btn active" type="button" data-tab="pad">Ghost Pad</button>
+    <button class="tab-btn" type="button" data-tab="map">Mappa Protetta</button>
+    <button class="tab-btn" type="button" data-tab="profile">Profilo</button>
+  </nav>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "firebase/app": "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js",
+      "firebase/auth": "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js",
+      "firebase/firestore": "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js"
+    }
+  }
+  </script>
+  <script src="./firebase.config.js"></script>
+  <script type="module" src="./mobileApp.js"></script>
+  <script src="./passwordToggle.js"></script>
+  <script src="./forgotPassword.js"></script>
+</body>
+</html>
+
+
