@@ -26,10 +26,18 @@ jobs:
       - name: Install Capacitor dependencies
         run: npm install
 
-      - name: Ensure Android platform and sync web assets
+      - name: Generate Android platform and sync web assets
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
+          rm -rf android
+          npx cap add android
+          if [ -f "www/assets/logo.png" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              if [ -d "$dir" ]; then
+                cp "www/assets/logo.png" "$dir/ic_launcher.png"
+                cp "www/assets/logo.png" "$dir/ic_launcher_round.png"
+                cp "www/assets/logo.png" "$dir/ic_launcher_foreground.png"
+              fi
+            done
           fi
           npx cap sync android
 
