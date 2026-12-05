@@ -1,5 +1,5 @@
 {
   "appId": "it.urbex.ghostpad",
   "appName": "Urbex Ghost Pad",
-  "webDir": "../shared/ui"
+  "webDir": "www"
 }
