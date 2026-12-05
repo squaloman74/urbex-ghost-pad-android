@@ -32,6 +32,9 @@ jobs:
           npx cap add android
           if [ -f "www/assets/logo.png" ]; then
             for dir in android/app/src/main/res/mipmap-*; do
+              case "$dir" in
+                *anydpi*) continue ;;
+              esac
               if [ -d "$dir" ]; then
                 cp "www/assets/logo.png" "$dir/ic_launcher.png"
                 cp "www/assets/logo.png" "$dir/ic_launcher_round.png"
