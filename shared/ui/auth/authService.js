@@ -2,6 +2,8 @@ import { notifyAdminVerificationRequest } from '../notify/notifyService.js';
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
@@ -19,6 +21,13 @@ import {
 let appInstance = null;
 let authInstance = null;
 let dbInstance = null;
+
+function withTimeout(promise, ms = 6000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))
+  ]);
+}
 
 export function getMissingFirebaseConfigKeys(firebaseConfig) {
   const requiredKeys = ['apiKey', 'authDomain', 'projectId', 'messagingSenderId', 'appId'];
@@ -71,7 +80,13 @@ export function initClientFirebase(firebaseConfig) {
   } else {
     appInstance = getApps()[0];
   }
-  authInstance = getAuth(appInstance);
+  try {
+    authInstance = initializeAuth(appInstance, {
+      persistence: browserLocalPersistence
+    });
+  } catch {
+    authInstance = getAuth(appInstance);
+  }
   dbInstance = getFirestore(appInstance);
   return { app: appInstance, auth: authInstance, db: dbInstance };
 }
@@ -101,6 +116,10 @@ export async function registerUrbexAccount({ email, password, codename, platform
   const cleanPlatform = (platform || 'Social / Video').trim();
   const cleanChannelUrl = channelUrl.trim();
   const requestedVerified = Boolean(wantsVerified);
+  const strongPassRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+  if (!strongPassRegex.test(password || '')) {
+    throw new Error('Password troppo debole: usa almeno 8 caratteri con maiuscola, minuscola, numero e carattere speciale.');
+  }
 
   let cred;
   try {
@@ -183,7 +202,7 @@ export function watchUrbexSession(onSessionChange, onError) {
     }
 
     try {
-      await user.getIdToken(true);
+      await withTimeout(user.getIdToken(true), 6000);
     } catch (_) {
       // Continua comunque col listener profilo
     }
@@ -209,7 +228,7 @@ export function watchUrbexSession(onSessionChange, onError) {
 
         if (profile.verified === true) {
           try {
-            const tokenRes = await user.getIdTokenResult(true);
+            const tokenRes = await withTimeout(user.getIdTokenResult(true), 5000);
             if (tokenRes?.claims?.verified === true) {
               onSessionChange({ state: 'VERIFIED', user, profile });
             } else {
@@ -218,7 +237,7 @@ export function watchUrbexSession(onSessionChange, onError) {
               claimRetryTimer = setTimeout(async () => {
                 claimRetryTimer = null;
                 try {
-                  const retryRes = await user.getIdTokenResult(true);
+                  const retryRes = await withTimeout(user.getIdTokenResult(true), 5000);
                   if (retryRes?.claims?.verified === true) {
                     onSessionChange({ state: 'VERIFIED', user, profile });
                   } else {
@@ -248,4 +267,6 @@ export async function fetchUserProfile(uid) {
   const snap = await getDoc(doc(dbInstance, 'users', uid));
   return snap.exists() ? snap.data() : null;
 }
+
+
 

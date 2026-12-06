@@ -1,0 +1,8 @@
+{
+  "name": "urbex-ghost-pad-shared",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "firebase": "^11.0.0"
+  }
+}

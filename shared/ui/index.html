@@ -192,6 +192,19 @@
       line-height: 1.45;
     }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    #urbex-pin-map {
+      width: 100%;
+      height: 240px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      background: #0b1220;
+      z-index: 1;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -225,7 +238,7 @@
         </p>
         <div class="field"><label for="reg-codename">Nomignolo Urbex</label><input type="text" id="reg-codename" placeholder="Es. Ombra_Veneta" required /></div>
         <div class="field"><label for="reg-email">Email</label><input type="email" id="reg-email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required /></div>
-        <div class="field"><label for="reg-pass">Password (min. 6 caratteri)</label><input type="password" id="reg-pass" minlength="6" required /></div>
+        <div class="field"><label for="reg-pass">Password robusta (min. 8 car., maiuscola, minuscola, numero e simbolo)</label><input type="password" id="reg-pass" minlength="8" required /></div>
         <div class="field">
           <label for="reg-platform">Piattaforma Principale</label>
           <select id="reg-platform">
@@ -298,9 +311,9 @@
       <div class="card" id="vault-lock-box">
         <h2>Mappa Interna Protetta (AES-256)</h2>
         <p class="muted" style="margin-bottom:12px;">
-          Coordinate cifrate localmente con il tuo PIN. Auto-lock attivo dopo 45 secondi di inattività.
+          Punti cifrati localmente con PIN/password mappa. Auto-lock attivo dopo 45 secondi di inattività.
         </p>
-        <div class="field"><label for="vault-pin">PIN / Password Archivio</label><input type="password" id="vault-pin" placeholder="Minimo 4 caratteri" /></div>
+        <div class="field"><label for="vault-pin">PIN / Password Archivio</label><input type="password" id="vault-pin" minlength="6" placeholder="Password o PIN mappa (min. 6 caratteri)" /></div>
         <div class="row">
           <button class="btn btn-sm" type="button" id="btn-unlock-vault">Sblocca Mappa</button>
           <button class="btn btn-sm btn-danger" type="button" id="btn-wipe-vault">Distruggi Archivio</button>
@@ -311,30 +324,32 @@
       <div id="vault-unlocked-area" class="hidden">
         <div class="card">
           <div class="between" style="margin-bottom:10px;">
-            <h3>Nuovo Luogo Cifrato</h3>
+            <h3>Salva Pin sulla Mappa</h3>
             <div class="row">
               <button class="btn btn-sm btn-ghost" type="button" id="btn-export-vault">Esporta Backup</button>
               <button class="btn btn-sm btn-warn" type="button" id="btn-lock-vault">Blocca Ora</button>
             </div>
           </div>
+
+          <div id="urbex-pin-map"></div>
+          <div class="row" style="margin-bottom:10px;">
+            <button class="btn btn-sm btn-ghost" type="button" id="btn-gps-pin">Usa Posizione Attuale</button>
+            <span class="muted" id="pin-coords-label">Tocca la mappa per piazzare il pin</span>
+          </div>
+
           <form id="form-place">
-            <div class="field"><label for="place-name">Nomignolo Spot</label><input type="text" id="place-name" required /></div>
-            <div class="row">
-              <div class="field" style="flex:1;"><label for="place-lat">Target Lat (Edificio)</label><input type="number" step="any" id="place-lat" placeholder="45.6669" required /></div>
-              <div class="field" style="flex:1;"><label for="place-lng">Target Lng (Edificio)</label><input type="number" step="any" id="place-lng" placeholder="12.2430" required /></div>
+            <div class="field">
+              <label for="place-name">Nome del Posto</label>
+              <input type="text" id="place-name" placeholder="Es. Ex Villa Nord" required />
             </div>
-            <div class="row">
-              <div class="field" style="flex:1;"><label for="app-lat">Approccio Lat (Parcheggio opz.)</label><input type="number" step="any" id="app-lat" placeholder="45.6650" /></div>
-              <div class="field" style="flex:1;"><label for="app-lng">Approccio Lng (Parcheggio opz.)</label><input type="number" step="any" id="app-lng" placeholder="12.2410" /></div>
-            </div>
-            <div class="field"><label for="place-note">Note Ingresso / Rischi</label><input type="text" id="place-note" /></div>
-            <button class="btn btn-ok" type="submit">Cifra e Salva nel Telefono</button>
+            <input type="hidden" id="place-lat" />
+            <input type="hidden" id="place-lng" />
+            <button class="btn btn-ok" type="submit">Salva Pin Cifrato</button>
           </form>
           <div id="vault-status-msg" class="ok-msg"></div>
         </div>
 
         <div id="places-list"></div>
-        <iframe id="gmaps-embed" class="map-frame hidden" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
     </section>
 
@@ -379,5 +394,7 @@
   <script src="./forgotPassword.js"></script>
 </body>
 </html>
+
+
 
 

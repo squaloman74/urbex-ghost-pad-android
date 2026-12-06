@@ -37,6 +37,11 @@ let activeChatSpotId = null;
 let currentVaultPin = null;
 let decryptedPlaces = [];
 let autoLockTimer = null;
+let pinMapInstance = null;
+let pinDraftMarker = null;
+let pinSavedMarkers = [];
+let vaultFailedAttempts = 0;
+let vaultLockoutUntil = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -135,28 +140,102 @@ function renderSpots(spots) {
   `).join('');
 }
 
+function getPlaceCoords(p) {
+  const lat = Number(p?.lat ?? p?.target?.lat);
+  const lng = Number(p?.lng ?? p?.target?.lng);
+  return { lat, lng };
+}
+
+function getNavigationUrl(lat, lng) {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if (isIOS) {
+    return `https://maps.apple.com/?daddr=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&dirflg=d`;
+  }
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
+}
+
+function setDraftPin(lat, lng, centerMap = true) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const fixedLat = Number(lat.toFixed(6));
+  const fixedLng = Number(lng.toFixed(6));
+  if ($('place-lat')) $('place-lat').value = String(fixedLat);
+  if ($('place-lng')) $('place-lng').value = String(fixedLng);
+  if ($('pin-coords-label')) $('pin-coords-label').textContent = `Pin: ${fixedLat}, ${fixedLng}`;
+
+  if (pinMapInstance && window.L) {
+    if (pinDraftMarker) {
+      pinDraftMarker.setLatLng([fixedLat, fixedLng]);
+    } else {
+      pinDraftMarker = window.L.circleMarker([fixedLat, fixedLng], {
+        radius: 9,
+        color: '#38bdf8',
+        fillColor: '#38bdf8',
+        fillOpacity: 0.9
+      }).addTo(pinMapInstance);
+    }
+    if (centerMap) {
+      pinMapInstance.setView([fixedLat, fixedLng], Math.max(pinMapInstance.getZoom(), 15));
+    }
+  }
+}
+
+function syncSavedPinsOnMap() {
+  if (!pinMapInstance || !window.L) return;
+  pinSavedMarkers.forEach((m) => pinMapInstance.removeLayer(m));
+  pinSavedMarkers = [];
+
+  decryptedPlaces.forEach((p) => {
+    const { lat, lng } = getPlaceCoords(p);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const marker = window.L.marker([lat, lng]).addTo(pinMapInstance);
+    marker.bindPopup(`<strong>${escapeHtml(p.name)}</strong>`);
+    pinSavedMarkers.push(marker);
+  });
+}
+
+function initPinMapIfNeeded() {
+  if (!window.L || !$('urbex-pin-map')) return;
+  if (!pinMapInstance) {
+    pinMapInstance = window.L.map('urbex-pin-map').setView([45.6669, 12.2430], 13);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(pinMapInstance);
+
+    pinMapInstance.on('click', (e) => {
+      setDraftPin(e.latlng.lat, e.latlng.lng, false);
+    });
+  }
+  setTimeout(() => {
+    pinMapInstance.invalidateSize();
+    syncSavedPinsOnMap();
+  }, 150);
+}
+
 function renderPlaces() {
   const container = $('places-list');
   if (!container) return;
+  syncSavedPinsOnMap();
   if (!decryptedPlaces.length) {
-    container.innerHTML = '<div class="card"><p class="muted">Nessun luogo salvato nell archivio cifrato.</p></div>';
+    container.innerHTML = '<div class="card"><p class="muted">Nessun posto salvato.</p></div>';
     return;
   }
-  container.innerHTML = decryptedPlaces.map((p, idx) => `
-    <div class="card">
-      <div class="between">
-        <strong>${escapeHtml(p.name)}</strong>
-        <span class="muted">Target: ${escapeHtml(p.target.lat)}, ${escapeHtml(p.target.lng)}</span>
+  container.innerHTML = decryptedPlaces.map((p, idx) => {
+    const { lat, lng } = getPlaceCoords(p);
+    return `
+      <div class="card">
+        <div class="between">
+          <strong>${escapeHtml(p.name)}</strong>
+          <div class="row">
+            <button class="btn btn-sm btn-ok" type="button" data-nav-place="${idx}">Naviga</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-share-place="${idx}">Condividi</button>
+            <button class="btn btn-sm btn-danger" type="button" data-del-place="${idx}">Elimina</button>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:6px;">${Number.isFinite(lat) && Number.isFinite(lng) ? `${lat}, ${lng}` : ''}</p>
       </div>
-      ${p.approach ? `<p class="muted">Approccio/Parcheggio: ${escapeHtml(p.approach.lat)}, ${escapeHtml(p.approach.lng)}</p>` : ''}
-      <p class="muted" style="margin:6px 0;">${escapeHtml(p.note || '')}</p>
-      <div class="row">
-        <button class="btn btn-sm" type="button" data-map-target="${idx}">Mappa Target</button>
-        ${p.approach ? `<button class="btn btn-sm btn-ok" type="button" data-map-app="${idx}">Naviga Approccio</button>` : ''}
-        <button class="btn btn-sm btn-danger" type="button" data-del-place="${idx}">Rimuovi</button>
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 function bindUIListeners() {
@@ -184,6 +263,7 @@ function bindUIListeners() {
     if (submitBtn) submitBtn.disabled = true;
     try {
       await loginUrbexAccount($('login-email').value, $('login-pass').value);
+      if ($('auth-success')) $('auth-success').textContent = 'Credenziali valide. Caricamento profilo in corso...';
     } catch (err) {
       $('auth-error').textContent = err.message;
     } finally {
@@ -322,9 +402,16 @@ function bindUIListeners() {
 
   $('btn-unlock-vault')?.addEventListener('click', async () => {
     $('vault-error').textContent = '';
+    const now = Date.now();
+    if (vaultLockoutUntil > now) {
+      const secLeft = Math.ceil((vaultLockoutUntil - now) / 1000);
+      $('vault-error').textContent = `Troppi tentativi errati. Riprova tra ${secLeft} secondi.`;
+      return;
+    }
+
     const pin = $('vault-pin').value;
-    if (!pin || pin.length < 4) {
-      $('vault-error').textContent = 'Inserisci un PIN di almeno 4 caratteri.';
+    if (!pin || pin.length < 6) {
+      $('vault-error').textContent = 'Inserisci una password o PIN mappa di almeno 6 caratteri.';
       return;
     }
     try {
@@ -335,6 +422,8 @@ function bindUIListeners() {
         const dec = await decryptVaultPayload(JSON.parse(raw), pin);
         decryptedPlaces = dec.places || [];
       }
+      vaultFailedAttempts = 0;
+      vaultLockoutUntil = 0;
       currentVaultPin = pin;
       $('vault-pin').value = '';
       $('vault-lock-box').classList.add('hidden');
@@ -342,7 +431,14 @@ function bindUIListeners() {
       resetAutoLock();
       renderPlaces();
     } catch (_) {
-      $('vault-error').textContent = 'PIN errato o archivio non decifrabile.';
+      vaultFailedAttempts += 1;
+      if (vaultFailedAttempts >= 5) {
+        vaultLockoutUntil = Date.now() + 30000;
+        vaultFailedAttempts = 0;
+        $('vault-error').textContent = '5 tentativi errati: blocco temporaneo di 30 secondi.';
+      } else {
+        $('vault-error').textContent = 'Password o PIN mappa errato o archivio non decifrabile.';
+      }
     }
   });
 
@@ -362,44 +458,77 @@ function bindUIListeners() {
     setTimeout(() => { $('vault-status-msg').textContent = ''; }, 3000);
   });
 
+  $('btn-gps-pin')?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      if ($('vault-status-msg')) $('vault-status-msg').textContent = 'GPS non disponibile su questo dispositivo.';
+      return;
+    }
+    if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Rilevamento posizione GPS...';
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDraftPin(pos.coords.latitude, pos.coords.longitude, true);
+        if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Posizione attuale agganciata sul pin.';
+      },
+      () => {
+        if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Impossibile leggere il GPS: tocca la mappa per piazzare il pin.';
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
   $('form-place')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!currentVaultPin) return;
-    const appLat = $('app-lat').value.trim();
-    const appLng = $('app-lng').value.trim();
+    const name = $('place-name').value.trim();
+    const lat = Number($('place-lat').value);
+    const lng = Number($('place-lng').value);
+    if (!name) return;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Piazza prima un pin sulla mappa o usa la posizione attuale.';
+      return;
+    }
 
-    decryptedPlaces.unshift({
-      name: $('place-name').value.trim(),
-      target: { lat: Number($('place-lat').value), lng: Number($('place-lng').value) },
-      approach: appLat && appLng ? { lat: Number(appLat), lng: Number(appLng) } : null,
-      note: $('place-note').value.trim()
-    });
-
+    decryptedPlaces.unshift({ name, lat, lng });
     const encrypted = await encryptVaultPayload({ places: decryptedPlaces }, currentVaultPin);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     e.target.reset();
+    if ($('place-lat')) $('place-lat').value = '';
+    if ($('place-lng')) $('place-lng').value = '';
+    if ($('pin-coords-label')) $('pin-coords-label').textContent = 'Posto salvato. Tocca la mappa per un nuovo pin';
+    if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Pin salvato.';
     renderPlaces();
   });
 
   $('places-list')?.addEventListener('click', async (e) => {
-    const targetBtn = e.target.closest('button[data-map-target]');
-    if (targetBtn) {
-      const p = decryptedPlaces[Number(targetBtn.dataset.mapTarget)];
-      const iframe = $('gmaps-embed');
-      iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(p.target.lat)},${encodeURIComponent(p.target.lng)}&z=16&output=embed`;
-      iframe.classList.remove('hidden');
-      return;
-    }
-    const appBtn = e.target.closest('button[data-map-app]');
-    if (appBtn) {
-      const p = decryptedPlaces[Number(appBtn.dataset.mapApp)];
-      if (p.approach) {
-        const iframe = $('gmaps-embed');
-        iframe.src = `https://maps.google.com/maps?q=${encodeURIComponent(p.approach.lat)},${encodeURIComponent(p.approach.lng)}&z=16&output=embed`;
-        iframe.classList.remove('hidden');
+    const navBtn = e.target.closest('button[data-nav-place]');
+    if (navBtn) {
+      const p = decryptedPlaces[Number(navBtn.dataset.navPlace)];
+      const { lat, lng } = getPlaceCoords(p);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        window.open(getNavigationUrl(lat, lng), '_blank', 'noopener,noreferrer');
       }
       return;
     }
+
+    const shareBtn = e.target.closest('button[data-share-place]');
+    if (shareBtn) {
+      const p = decryptedPlaces[Number(shareBtn.dataset.sharePlace)];
+      const { lat, lng } = getPlaceCoords(p);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        const navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
+        const shareText = `${p.name} - ${lat}, ${lng}\n${navUrl}`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: p.name, text: shareText, url: navUrl });
+          } else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(shareText);
+            if ($('vault-status-msg')) $('vault-status-msg').textContent = 'Posizione copiata negli appunti da condividere.';
+          }
+        } catch (_) {}
+      }
+      return;
+    }
+
     const delBtn = e.target.closest('button[data-del-place]');
     if (delBtn && currentVaultPin) {
       decryptedPlaces.splice(Number(delBtn.dataset.delPlace), 1);
@@ -415,7 +544,7 @@ function bindUIListeners() {
       btn.classList.add('active');
       const tab = btn.dataset.tab;
       if (tab === 'pad') showOnlyView('view-pad');
-      else if (tab === 'map') showOnlyView('view-map');
+      else if (tab === 'map') { showOnlyView('view-map'); if (currentVaultPin) initPinMapIfNeeded(); }
       else if (tab === 'profile') showOnlyView('view-profile');
     });
   });
@@ -434,7 +563,10 @@ function initFirebaseAndSessionWatcher() {
   }
 
   try {
-    initClientFirebase(cfg);
+    const fbInstances = initClientFirebase(cfg);
+    window.__URBEX_FIREBASE_AUTH__ = {
+      sendResetEmail: (email) => sendPasswordResetEmail(fbInstances.auth, email)
+    };
   } catch (err) {
     console.warn('Init Firebase:', err);
     if (warningEl) {
@@ -455,6 +587,7 @@ function initFirebaseAndSessionWatcher() {
           unsubSpots = null;
         }
 
+        if (session.state !== 'SIGNED_OUT' && auth-success) auth-success.textContent = '';
         if (session.state === 'SIGNED_OUT') {
           showOnlyView('view-auth');
         } else if (session.state === 'PENDING' || session.state === 'NO_PROFILE') {
@@ -510,3 +643,7 @@ if (document.readyState === 'loading') {
 } else {
   bootstrap();
 }
+
+
+
+
